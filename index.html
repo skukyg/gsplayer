@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grace's Midnight Player</title>
+
+<!-- font Raleway: from google fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+
+<style>
+  /* font used for title only */
+  @font-face {
+    font-family: "Aston Script Bold";
+    src: local("Aston Script Bold"),
+         url("aston-script-bold.ttf") format("truetype");
+  }
+
+  /* couleur de la lueur, change toute seule selon les couleurs de la photo de l’album importé*/
+  :root { --accent: #e9e6df; }
+
+  * { box-sizing: border-box; }
+
+  /* page : fond noir tout centré */
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;       /* dvh = la vraie hauteur sur telephone */
+    overflow-x: hidden;       /* pas de scroll sur le cote */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 12px;
+    background: #000;
+    color: #f4f1f8;
+    font-family: "Raleway", sans-serif;
+    font-size: .95rem;
+    font-weight: 500;
+    letter-spacing: .06em;
+    text-align: center;
+  }
+
+  /* le titre */
+  h1 {
+    margin: 0 0 clamp(18px, 5vh, 44px);  
+
+    font-family: "Aston Script Bold", cursive;
+    font-weight: normal;
+    font-size: clamp(2.4rem, min(14vw, 9vh), 4.6rem);
+    line-height: 1;
+    text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 55%, transparent);
+    transition: text-shadow 1.2s;
+  }
+
+  /* "Tapote le disque" / "En cours de lecture..." */
+  .hint { margin: 0 0 18px; opacity: .7; }
+
+  /* positionnement de la platine */
+  .player {
+    position: relative;
+    width: min(calc(100vw - 24px), 600px, 58vh);
+    width: min(calc(100vw - 24px), 600px, 58dvh);
+    aspect-ratio: 1;
+    margin-bottom: clamp(14px, 3vh, 30px);
+  }
+
+  /* lueur derrière le disque (visible seulement quand ca joue) */
+  .glow {
+    position: absolute; left: 7%; top: 7%;
+    width: 86%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(closest-side, var(--accent) 55%, transparent);
+    opacity: 0;
+    transition: opacity 1s;
+  }
+  .playing .glow { opacity: .35; }
+
+  /* vinyle au centre de la platine */
+  .record {
+    position: absolute;
+    left: 12.5%; top: 12.5%;
+    width: 75%; aspect-ratio: 1;
+    padding: 0; border: 0; border-radius: 50%;
+    background:
+      radial-gradient(closest-side, transparent 92%, #1f1f23 92.5%),
+      repeating-radial-gradient(circle, #0b0b0d 0 3px, #151518 3px 4px);
+    box-shadow: 0 0 0 1px #33333a;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent; 
+    touch-action: manipulation;
+    animation: spin 2.8s linear infinite paused;   /* platine en pause tant qu'on a pas click sur le disque */
+  }
+
+  /* centre du disque vide avant que la photo apparaisse */
+  .record::before {
+    content: "";
+    position: absolute; left: 32%; top: 32%;
+    width: 36%; height: 36%;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: #18181c;
+    border: 2px solid rgba(255,255,255,.14);
+  }
+
+  /* positionnement photo du centre */
+  .record img {
+    position: absolute; left: 32%; top: 32%;
+    width: 36%; height: 36%;
+    object-fit: cover; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.14);
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+  .revealed .record img { opacity: 1; }
+  .playing .record { animation-play-state: running; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .sheen {
+    position: absolute; left: 12.5%; top: 12.5%;
+    width: 75%; aspect-ratio: 1; border-radius: 50%;
+    pointer-events: none;
+    background: conic-gradient(
+      transparent 0 40deg, rgba(255,255,255,.07) 62deg, transparent 90deg 220deg,
+      rgba(255,255,255,.07) 242deg, transparent 270deg);
+  }
+
+  /* bras de la platine -> sur le côté puis sur le disque quand la musique se lance */
+  .arm-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .arm {
+    transform-box: view-box;
+    transform-origin: 354px 34px;
+    transform: rotate(-18deg);
+    transition: transform 1s ease;
+  }
+  .playing .arm { transform: none; }
+
+  /* lien drive */
+  .link {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 10px;
+    color: inherit; text-decoration: none;
+    transition: text-shadow .25s;
+  }
+  .link svg { width: 18px; height: 18px; transition: transform .25s, filter .25s; }
+  .link:hover svg { transform: translateX(4px); }
+  .link:active { text-shadow: 0 0 10px var(--accent), 0 0 22px var(--accent); }
+  .link:active svg { transform: translateX(6px); filter: drop-shadow(0 0 6px var(--accent)); }
+
+  /* telephone / tablette en position portrait : mots superposés */
+  @media (max-width: 1100px) and (orientation: portrait) {
+    h1 { font-size: clamp(2.6rem, min(16vw, 6.2vh), 4.6rem); line-height: 1.05; }
+    h1 span { display: block; }
+    .player {
+      width: min(calc(100vw - 24px), 600px, 46vh);
+      width: min(calc(100vw - 24px), 600px, 46dvh);
+    }
+  }
+  /* tablette et ordi : affichage du texte logiquement un peu plus grand */
+  @media (min-width: 700px) {
+    body { font-size: 1.1rem; }
+    .link svg { width: 22px; height: 22px; }
+  }
+  /* tel en pays :  plus compact pour que ça rentre */
+  @media (max-height: 500px) {
+    body { padding: 10px 20px; }
+    .hint { margin-bottom: 8px; }
+    .player {
+      width: min(calc(100vw - 24px), 600px, 52vh);
+      width: min(calc(100vw - 24px), 600px, 52dvh);
+    }
+  }
+  /* si paramètres animations désactivés */
+  @media (prefers-reduced-motion: reduce) {
+    .record { animation-duration: 9s; }
+    .arm, .glow { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <!-- span affichage superposé du titre su tel -->
+  <h1><span>Grace's</span> <span>Midnight</span> <span>Player</span></h1>
+  <p class="hint" id="hint">Tapote le disque</p>
+
+  <div class="player" id="player">
+    <div class="glow"></div>
+
+    <!-- label.jpg : la photo qui apparait sur le vinyle-->
+    <button class="record" id="record" aria-label="Lecture ou pause">
+      <img src="label.jpg" alt="">
+    </button>
+    <div class="sheen"></div>
+
+    <!-- bras de la platine en svg -->
+    <svg class="arm-svg" viewBox="0 0 400 400" aria-hidden="true">
+      <g class="arm">
+        <line x1="354" y1="34" x2="298" y2="261" stroke="#e9e6df" stroke-width="6" stroke-linecap="round"/>
+        <rect x="-8" y="-6" width="16" height="30" rx="4" fill="#e9e6df" transform="translate(298 261) rotate(13.9)"/>
+        <circle cx="354" cy="34" r="28" fill="#ecebe6"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- lien google drive -->
+  <a class="link" href="https://drive.google.com/drive/folders/1KPbBqfSlFgV76Uvpjr6xxj9PNef3xar_?usp=share_link">
+    Viens ici
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+
+  <!--  1 musique : song.mp3 dans le mm dossier avec un loop -->
+  <audio id="song" src="song.mp3" loop></audio>
+
+<script>
+  let photoAffichee = false;
+
+  const musique = document.getElementById('song');
+  const lecteur = document.getElementById('player');
+  const texte = document.getElementById('hint');
+
+  // quand on clique sur le disque
+  document.getElementById('record').addEventListener('click', () => {
+    // la photo apparait et on récup sa couleur
+    if (!photoAffichee) {
+      photoAffichee = true;
+      lecteur.classList.add('revealed');
+      couleurDeLaPhoto('label.jpg');
+    }
+    // play ou pause
+    if (musique.paused) {
+      musique.play();
+    } else {
+      musique.pause();
+    }
+  });
+
+  // music starts
+  musique.addEventListener('play', () => {
+    lecteur.classList.add('playing');
+    texte.textContent = 'En cours de lecture...';
+  });
+
+  // music stops
+  musique.addEventListener('pause', arret);
+  musique.addEventListener('error', arret);
+
+  function arret() {
+    lecteur.classList.remove('playing');
+    texte.textContent = 'Tapote le disque';
+  }
+
+  // cherche la couleur principale de la photo pour la lueur et le titre
+  function couleurDeLaPhoto(src) {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        // on dessine la photo en tout petit pour pouvoir lire ses pixels
+        const taille = 32;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = taille;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, taille, taille);
+        const pixels = ctx.getImageData(0, 0, taille, taille).data;
+
+        // moyenne des couleurs
+        let r = 0, g = 0, b = 0, total = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const max = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+          const min = Math.min(pixels[i], pixels[i + 1], pixels[i + 2]);
+          if (max < 25 || min > 235) continue;   // ici on va ignorer le noir et le blanc
+          const poids = max - min + 4;
+          r += pixels[i] * poids;
+          g += pixels[i + 1] * poids;
+          b += pixels[i + 2] * poids;
+          total += poids;
+        }
+        if (total === 0) return;   // photo toute noire ou toute blanche : on garde la couleur de base
+        r = r / total / 255;
+        g = g / total / 255;
+        b = b / total / 255;
+
+        // conversion rgb -> hsl pour pouvoir eclaircir la couleur
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const d = max - min;
+        let h = 0, s = 0, l = (max + min) / 2;
+        if (d !== 0) {
+          s = d / (1 - Math.abs(2 * l - 1));
+          if (max === r) h = ((g - b) / d + 6) % 6;
+          else if (max === g) h = (b - r) / d + 2;
+          else h = (r - g) / d + 4;
+          h *= 60;
+        }
+
+        // on force une couleur assez claire et assez vive, sinon elle se voit pas sur le noir
+        s = Math.min(Math.max(s, 0.5), 0.9);
+        l = Math.min(Math.max(l, 0.6), 0.72);
+
+        document.documentElement.style.setProperty(
+          '--accent',
+          `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`
+        );
+      } catch (e) {
+        // si on peut pas lire la photo on garde la couleur de base
+      }
+    };
+    img.src = src;
+  }
+</script>
+</body>
+</html>
